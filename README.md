@@ -10,15 +10,21 @@ HDR video at 500 nits. Brio lifts every app into that reserve, from the menu bar
 
 Brio speaks English and French, and is free and open source.
 
-## Install
+## Download
 
-Build it (see below) or download **Brio.zip** from the [latest release](../../releases/latest) when there is one,
-unzip it and move Brio to the Applications folder.
+Get **Brio.dmg** from the [latest release](../../releases/latest), open it and drag Brio onto the Applications
+folder.
+
+<p align="center"><img src="docs/install.png" alt="The Brio disk image window" width="520"></p>
+
+On first launch a welcome window checks that your display is compatible, lets you choose what Brio does at login,
+and offers to move it into Applications if you opened it from somewhere else.
 
 <p align="center"><img src="docs/welcome.png" alt="Brio's welcome window" width="420"></p>
 
-On first launch a welcome window checks that your display is compatible, lets you choose what Brio does at login,
-and offers to move it into Applications.
+Brio keeps itself up to date: it checks GitHub Releases at launch and every 6 hours, then downloads the new version,
+replaces itself and reopens in about a second, with your settings and the boost as they were. Automatic installs can
+be turned off in **Settings › Updates**, which also has a **Check Now** button.
 
 Brio is not notarized: the first time, macOS may refuse to open it. Go to **System Settings › Privacy & Security**
 and click **Open Anyway**.
@@ -54,7 +60,7 @@ in **System Settings › Displays › Preset** — the 500-nit presets have no H
 - Optional Dock icon.
 - A warning when another app keeps changing the display colors.
 - URL scheme for automation: `brio://on`, `brio://off`, `brio://toggle`, `brio://brighter`, `brio://dimmer`,
-  `brio://eclipse`, `brio://ringlight`, `brio://level?value=0.6`, `brio://settings`.
+  `brio://eclipse`, `brio://ringlight`, `brio://level?value=0.6`, `brio://settings`, `brio://update`.
 
 ## How it works
 
@@ -74,9 +80,12 @@ No data leaves your Mac.
 ## Build
 
 ```sh
-Scripts/build-app.sh        # builds build.noindex/Brio.app and Brio.zip
+Scripts/build-app.sh        # builds build.noindex/Brio.app, Brio.zip (for the updater) and Brio.dmg
 swift test                  # unit tests for the brightness math, automations and display rules
+Scripts/release.sh 1.1.0 "What changed"   # tags, builds and publishes a GitHub release
 ```
+
+The disk image window is laid out by Finder, so the first build may ask to let your terminal control Finder.
 
 `Brio --snapshot <folder>` renders the menu, settings and welcome window to PNG files without touching the display.
 Set `BRIO_DEBUG=1` to log the headroom and the applied factor on every update.
