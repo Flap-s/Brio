@@ -7,6 +7,7 @@ struct MenuView: View {
     @ObservedObject var prefs = Preferences.shared
     @ObservedObject var engine = BrightnessEngine.shared
     @ObservedObject var localization = Localization.shared
+    @ObservedObject var updater = Updater.shared
     var openSettings: () -> Void = {}
     var quit: () -> Void = {}
 
@@ -33,6 +34,15 @@ struct MenuView: View {
                          "\(conflicts.joined(separator: ", ")) is running and may conflict with Brio."),
                       systemImage: "exclamationmark.triangle.fill")
                     .font(.caption).foregroundStyle(.orange)
+            }
+            if let release = updater.availableRelease, !UpdateKeys.autoInstall {
+                Button {
+                    Task { await updater.install() }
+                } label: {
+                    Label(tr("Installer Brio \(release.version?.description ?? release.tagName)", "Install Brio \(release.version?.description ?? release.tagName)"),
+                          systemImage: "arrow.down.circle.fill")
+                }
+                .buttonStyle(.borderless)
             }
             Divider()
             HStack {

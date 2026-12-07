@@ -12,6 +12,7 @@ final class Indicator {
         case level(Double)
         case eclipse(on: Bool)
         case ringLight(on: Bool)
+        case updated(version: String)
     }
 
     private var panel: NSPanel?
@@ -41,6 +42,11 @@ final class Indicator {
             model.title = on ? tr("Anneau lumineux", "Ring light") : tr("Anneau éteint", "Ring light off")
             model.progress = on ? 1 : 0
             model.detail = nil
+        case .updated(let version):
+            model.symbol = "arrow.down.circle.fill"
+            model.title = tr("Brio mis à jour", "Brio updated")
+            model.progress = 1
+            model.detail = tr("Version ", "Version ") + version
         }
         present()
     }

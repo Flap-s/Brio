@@ -14,11 +14,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var cancellables: Set<AnyCancellable> = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // What the boost does when Brio opens.
-        switch prefs.launchBehavior {
-        case .launchAndEnable: prefs.enabled = prefs.onboardingCompleted
-        case .launchDisabled: prefs.enabled = false
-        case .doNotLaunch: break // keep the last state
+        // What the boost does when Brio opens. After an update it simply stays as it was.
+        let afterUpdate = UserDefaults.standard.bool(forKey: UpdateKeys.relaunchedByUpdate)
+        UserDefaults.standard.removeObject(forKey: UpdateKeys.relaunchedByUpdate)
+        if !afterUpdate {
+            switch prefs.launchBehavior {
+            case .launchAndEnable: prefs.enabled = prefs.onboardingCompleted
+            case .launchDisabled: prefs.enabled = false
+            case .doNotLaunch: break // keep the last state
+            }
         }
         Self.applyDockIcon(prefs.showDockIcon)
 
@@ -39,9 +43,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if !prefs.onboardingCompleted { showOnboarding() }
+        announceUpdateIfNeeded()
+        Updater.shared.startAutomaticChecks()
     }
 
     private var signalSources: [DispatchSourceSignal] = []
+
+    /// Shows the indicator once after a new version starts for the first time.
+    private func announceUpdateIfNeeded() {
+        let current = Updater.shared.currentVersion
+        let defaults = UserDefaults.standard
+        defer { defaults.set(current, forKey: UpdateKeys.lastRunVersion) }
+        guard let last = defaults.string(forKey: UpdateKeys.lastRunVersion), last != current,
+              let old = AppVersion(last), let new = AppVersion(current), new > old else { return }
+        Indicator.shared.show(.updated(version: current))
+    }
 
     func applicationWillTerminate(_ notification: Notification) {
         engine.shutdown()
@@ -97,6 +113,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "value" }?.value
             if let v = value.flatMap(Double.init) { prefs.level = min(max(v > 1 ? v / 100 : v, 0), 1) }
         case "settings": showSettings()
+        case "update":
+            // Check now and install a newer version if there is one.
+            SettingsNavigation.shared.tab = .updates
+            showSettings()
+            Task {
+                await Updater.shared.check(userInitiated: true)
+                if Updater.shared.availableRelease != nil { await Updater.shared.install() }
+            }
         default: break
         }
     }

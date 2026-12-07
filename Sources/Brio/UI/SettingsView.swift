@@ -3,7 +3,7 @@ import BrioCore
 import SwiftUI
 
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, displays, automations, eclipse, shortcuts, about
+    case general, displays, automations, eclipse, shortcuts, updates, about
     var id: String { rawValue }
 
     var title: String {
@@ -13,6 +13,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .automations: tr("Automatisations", "Automations")
         case .eclipse: tr("Éclipse et anneau", "Eclipse & ring light")
         case .shortcuts: tr("Raccourcis", "Shortcuts")
+        case .updates: tr("Mises à jour", "Updates")
         case .about: tr("À propos", "About")
         }
     }
@@ -24,6 +25,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .automations: "bolt.badge.clock"
         case .eclipse: "moon.circle"
         case .shortcuts: "keyboard"
+        case .updates: "arrow.down.circle"
         case .about: "info.circle"
         }
     }
@@ -55,6 +57,7 @@ struct SettingsView: View {
                     case .automations: AutomationsPane()
                     case .eclipse: EclipsePane()
                     case .shortcuts: ShortcutsPane()
+                    case .updates: UpdatesPane()
                     case .about: AboutPane()
                     }
                 }
@@ -308,6 +311,84 @@ struct AboutPane: View {
             Text(tr("Si l’image paraît délavée ou trop contrastée, quittez Brio : macOS rétablit aussitôt l’écran.",
                     "If the picture looks washed out or clipped, quit Brio: macOS restores the display at once."))
                 .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct UpdatesPane: View {
+    @ObservedObject private var updater = Updater.shared
+    @AppStorage(UpdateKeys.autoCheckKey) private var autoCheck = true
+    @AppStorage(UpdateKeys.autoInstallKey) private var autoInstall = true
+
+    var body: some View {
+        Card {
+            Row(title: tr("Version installée", "Installed version"), detail: updater.repository.map { tr("Source : github.com/", "Source: github.com/") + $0 }) {
+                Text(updater.currentVersion).monospacedDigit().foregroundStyle(.secondary)
+            }
+            Divider()
+            Row(title: tr("Rechercher les mises à jour automatiquement", "Check for updates automatically"),
+                detail: tr("Au démarrage puis toutes les 6 heures.", "At launch, then every 6 hours.")) {
+                Toggle("", isOn: $autoCheck).toggleStyle(.switch).labelsHidden()
+                    .onChange(of: autoCheck) { _, _ in updater.startAutomaticChecks() }
+            }
+            Divider()
+            Row(title: tr("Installer automatiquement", "Install automatically"),
+                detail: tr("Brio télécharge la nouvelle version, se remplace et se rouvre en une seconde. Vos réglages sont conservés.",
+                           "Brio downloads the new version, replaces itself and reopens in a second. Your settings are kept.")) {
+                Toggle("", isOn: $autoInstall).toggleStyle(.switch).labelsHidden().disabled(!autoCheck)
+            }
+        }
+        Card {
+            HStack(alignment: .firstTextBaseline) {
+                status
+                Spacer()
+                Button(tr("Rechercher maintenant", "Check Now")) { Task { await updater.check(userInitiated: true) } }
+                    .disabled(busy || updater.repository == nil)
+            }
+            if let last = updater.lastChecked {
+                Text(tr("Dernière vérification ", "Last checked ") + last.formatted(.relative(presentation: .named)))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        if let release = updater.availableRelease {
+            Card {
+                Text("Brio \(release.version?.description ?? release.tagName)").font(.headline)
+                ScrollView {
+                    Text(release.body?.isEmpty == false ? release.body! : tr("Pas de notes de version.", "No release notes."))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                }
+                .frame(height: 120)
+                HStack {
+                    Link(tr("Voir sur GitHub", "View on GitHub"), destination: release.htmlUrl)
+                    Spacer()
+                    Button(tr("Télécharger et installer", "Download and Install")) { Task { await updater.install() } }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(busy)
+                }
+            }
+        }
+    }
+
+    private var busy: Bool { [.checking, .downloading, .installing].contains(updater.state) }
+
+    @ViewBuilder private var status: some View {
+        switch updater.state {
+        case .idle:
+            Text(tr("Pas encore vérifié", "Not checked yet")).foregroundStyle(.secondary)
+        case .checking:
+            HStack { ProgressView().controlSize(.small); Text(tr("Recherche…", "Checking…")) }
+        case .upToDate:
+            Label(tr("Brio est à jour", "Brio is up to date"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+        case .available(let release):
+            Label(tr("La version \(release.version?.description ?? release.tagName) est disponible", "Version \(release.version?.description ?? release.tagName) is available"),
+                  systemImage: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
+        case .downloading:
+            HStack { ProgressView().controlSize(.small); Text(tr("Téléchargement…", "Downloading…")) }
+        case .installing:
+            HStack { ProgressView().controlSize(.small); Text(tr("Installation…", "Installing…")) }
+        case .failed(let message):
+            Label(message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
         }
     }
 }
